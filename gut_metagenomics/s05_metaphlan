@@ -13,8 +13,8 @@ conda activate metaphlan4_env
 # Set METAPHLAN_DB_PATH to your local metaphlan_202503 database directory before submitting.
 : "${METAPHLAN_DB_PATH:?Set METAPHLAN_DB_PATH to the metaphlan_202503 database directory}"
 INPUT_DIR="${INPUT_DIR:-05_unmapped_reads_microbiome}"
-OUTPUT_DIR="06_metaphlan_Nov2026"
-TMP_ROOT="06_metaphlan_Nov2026_tmp"
+OUTPUT_DIR="06_metaphlan"
+TMP_ROOT="06_metaphlan_tmp"
 CORES=8
 
 mkdir -p "$OUTPUT_DIR" "$TMP_ROOT"
