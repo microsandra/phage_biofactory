@@ -9,6 +9,7 @@ source ~/.bashrc
 
 conda activate fastqc_env
 
+# Submit from the project directory containing 01_SEphages_fastq.
 RAW_READS_DIR="01_SEphages_fastq"
 
 # Define output directory and number of cores
