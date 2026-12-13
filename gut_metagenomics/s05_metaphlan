@@ -1,0 +1,42 @@
+#!/bin/bash
+
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 8
+#$ -j y
+
+set -e
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate metaphlan4_env
+
+# Set METAPHLAN_DB_PATH to your local metaphlan_202503 database directory before submitting.
+: "${METAPHLAN_DB_PATH:?Set METAPHLAN_DB_PATH to the metaphlan_202503 database directory}"
+INPUT_DIR="${INPUT_DIR:-05_unmapped_reads_microbiome}"
+OUTPUT_DIR="06_metaphlan_Nov2026"
+TMP_ROOT="06_metaphlan_Nov2026_tmp"
+CORES=8
+
+mkdir -p "$OUTPUT_DIR" "$TMP_ROOT"
+
+for R1_FILE in "$INPUT_DIR"/*_clean_1.fastq; do
+    R2_FILE="${R1_FILE%_clean_1.fastq}_clean_2.fastq"
+    SAMPLENAME=$(basename "$R1_FILE" _clean_1.fastq)
+    OUTPUT_PROFILE="$OUTPUT_DIR/${SAMPLENAME}_profile.tsv"
+    TMP_DIR=$(mktemp -d "$TMP_ROOT/${SAMPLENAME}.XXXXXXXX")
+
+    metaphlan \
+        -1 "$R1_FILE" -2 "$R2_FILE" \
+        --input_type fastq \
+        --db_dir "$METAPHLAN_DB_PATH" \
+        --tmp_dir "$TMP_DIR" \
+        --mapout "$OUTPUT_DIR/${SAMPLENAME}_mapout.bz2" \
+        -o "$OUTPUT_PROFILE" \
+        --nproc "$CORES" \
+        --subsampling_paired 32000000 \
+        --subsampling_seed 22 \
+        --tax_lev a
+    rm -rf -- "$TMP_DIR"
+done
+
+conda deactivate

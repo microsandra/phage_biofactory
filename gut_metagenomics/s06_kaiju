@@ -1,0 +1,41 @@
+#!/bin/bash
+
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 12
+#$ -j y
+
+set -e
+source "$(conda info --base)/etc/profile.d/conda.sh"
+conda activate kaiju_env
+
+# Set KAIJU_DB to your local nr_euk-20230510 database directory before submitting.
+: "${KAIJU_DB:?Set KAIJU_DB to the nr_euk-20230510 database directory}"
+INPUT_DIR="${INPUT_DIR:-05_unmapped_reads_microbiome}"
+OUTPUT_DIR="06_Kaiju"
+CORES=12
+
+mkdir -p "$OUTPUT_DIR"
+
+for R1_FILE in "$INPUT_DIR"/*_clean_1.fastq; do
+    R2_FILE="${R1_FILE%_clean_1.fastq}_clean_2.fastq"
+    SAMPLENAME=$(basename "$R1_FILE" _clean_1.fastq)
+    SAMPLE_DIR="$OUTPUT_DIR/$SAMPLENAME"
+    mkdir -p "$SAMPLE_DIR"
+    OUTPUT="${SAMPLE_DIR}/${SAMPLENAME}.kaiju.out"
+
+    kaiju -t "$KAIJU_DB/nodes.dmp" -f "$KAIJU_DB/kaiju_db_nr_euk.fmi" \
+        -i "$R1_FILE" -j "$R2_FILE" -z "$CORES" -o "$OUTPUT"
+done
+
+for RANK in genus family phylum; do
+    kaiju2table -t "$KAIJU_DB/nodes.dmp" -n "$KAIJU_DB/names.dmp" \
+        -r "$RANK" -o "$OUTPUT_DIR/kaiju_$RANK.tsv" "$OUTPUT_DIR"/*/*.kaiju.out
+done
+
+kaiju2table -t "$KAIJU_DB/nodes.dmp" -n "$KAIJU_DB/names.dmp" \
+    -r species -p -o "$OUTPUT_DIR/kaiju_full_path.tsv" "$OUTPUT_DIR"/*/*.kaiju.out
+
+#gzip "$OUTPUT_DIR"/*/*.kaiju.out
+conda deactivate
