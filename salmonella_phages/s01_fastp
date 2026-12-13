@@ -1,0 +1,66 @@
+#!/bin/sh
+##Directives start with ”#$”
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 8
+
+source ~/.bashrc
+
+# Activate the correct conda environment
+echo "Activating conda environment..."
+conda activate fastp_env
+
+# Define input, output, and log directories
+INPUT_DIR="01_SEphages_fastq"
+# A new, specific output directory for this aggressive run
+OUTPUT_DIR="02_SEphages_fastp_v2"
+LOG_DIR="03_SEphages_fastp_v2"
+CORES=8
+
+# Create the new output and log directories
+echo "Creating new output and log directories..."
+mkdir -p ${OUTPUT_DIR}
+mkdir -p ${LOG_DIR}
+
+# The loop to process all files
+echo "Starting  trimming process with fastp..."
+for R1_FILE in ${INPUT_DIR}/*_R1.fastq.gz; do
+
+    # Define the corresponding R2 file path
+    R2_FILE=${R1_FILE/_R1.fastq.gz/_R2.fastq.gz}
+
+    # Get the base name of the file
+	BASENAME=$(basename "${R1_FILE}" _R1.fastq.gz)
+
+    # Print which file we are processing
+	echo "Processing sample: ${BASENAME}"
+
+    # Define output and log filenames
+    OUTPUT_R1="${OUTPUT_DIR}/${BASENAME}_R1.trimmed.fastq.gz"
+    OUTPUT_R2="${OUTPUT_DIR}/${BASENAME}_R2.trimmed.fastq.gz"
+    JSON_REPORT="${LOG_DIR}/${BASENAME}.fastp.json"
+    HTML_REPORT="${LOG_DIR}/${BASENAME}.fastp.html"
+    TXT_REPORT="${LOG_DIR}/${BASENAME}.fastp.log.txt"
+
+	# Run the fastp command with the strictest quality filtering parameters
+	fastp \
+       -i ${R1_FILE} \
+       -I ${R2_FILE} \
+       -o ${OUTPUT_R1} \
+       -O ${OUTPUT_R2} \
+       --thread ${CORES} \
+       --trim_poly_g \
+       --poly_g_min_len 10 \
+       -q 25 \
+       -u 20 \
+       -e 25 \
+       --length_required 30 \
+       --overrepresentation_analysis \
+       --json ${JSON_REPORT} \
+       --html ${HTML_REPORT} 2> ${TXT_REPORT}
+done
+
+echo "fastp  trimming complete!"
+
+#--length required 100 is better

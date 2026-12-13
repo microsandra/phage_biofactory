@@ -1,0 +1,44 @@
+#!/bin/sh
+##Directives start with ”#$”
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 6
+
+
+source ~/.bashrc
+
+conda activate fastqc_env
+
+# Submit from the project directory containing 02_SEphages_fastp_v2.
+RAW_READS_DIR="02_SEphages_fastp_v2"
+
+# Define output directory and number of cores
+FASTQC_OUTPUT_DIR="02_SEphages_fastqc_afterfastp_logs"
+CORES=6
+
+# Create the output directory
+mkdir -p ${FASTQC_OUTPUT_DIR}
+
+echo "Running FastQC on all filtered reads in ${RAW_READS_DIR}..."
+fastqc \
+   --threads ${CORES} \
+   --outdir ${FASTQC_OUTPUT_DIR} \
+   ${RAW_READS_DIR}/*.fastq.gz
+
+conda deactivate
+
+echo "FastQC analysis complete."
+
+echo "Activating multiqc_env..."
+conda activate multiqc_env
+
+# Define the output directory for the MultiQC report
+MULTIQC_OUTPUT_DIR="02_SEphages_multiqc_summary_afterfastp"
+
+echo "Running MultiQC to generate the summary report..."
+multiqc \
+   --outdir ${MULTIQC_OUTPUT_DIR} \
+   ${FASTQC_OUTPUT_DIR}
+
+echo "MultiQC report generated!"

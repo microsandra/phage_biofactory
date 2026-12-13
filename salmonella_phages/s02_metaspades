@@ -1,0 +1,68 @@
+#!/bin/bash
+
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+echo "Activating spades_env..."
+conda activate spades_env
+
+INPUT_DIR="02_SEphages_fastp_v2"
+BASE_OUTPUT_DIR="03_SEphages__assembly"
+THREADS=10
+
+mkdir -p "${BASE_OUTPUT_DIR}"
+
+echo "Starting assemblies for ALL samples in ${INPUT_DIR}..."
+
+# Main Loop
+for R1_FILE in "${INPUT_DIR}"/*_R1.trimmed.fastq.gz; do
+
+    SAMPLE_BASENAME=$(basename "${R1_FILE}")
+    SAMPLE="${SAMPLE_BASENAME%_R1.trimmed.fastq.gz}"
+
+    echo "Processing sample: ${SAMPLE}"
+
+    R2_FILE="${INPUT_DIR}/${SAMPLE}_R2.trimmed.fastq.gz"
+    SAMPLE_OUTPUT_DIR="${BASE_OUTPUT_DIR}/${SAMPLE}_assembly"
+
+    # Check if both input files exist before running
+    if [[ -f "$R1_FILE" && -f "$R2_FILE" ]]; then
+
+        echo "Found R1: ${R1_FILE}"
+        echo "Found R2: ${R2_FILE}"
+        echo "Output will be in: ${SAMPLE_OUTPUT_DIR}"
+
+        # Run metaSPAdes for the current sample
+        metaspades.py \
+            -1 "${R1_FILE}" \
+            -2 "${R2_FILE}" \
+            -o "${SAMPLE_OUTPUT_DIR}" \
+            -t "${THREADS}"
+
+        echo "Assembly for ${SAMPLE} complete."
+
+        # Define contig files for renaming
+        ORIGINAL_CONTIGS="${SAMPLE_OUTPUT_DIR}/contigs.fasta"
+        RENAMED_CONTIGS="${BASE_OUTPUT_DIR}/${SAMPLE}_contigs.fasta" # Saving renamed files to the base folder for easier access
+
+        if [[ -f "$ORIGINAL_CONTIGS" ]]; then
+            echo "Renaming contigs for ${SAMPLE}..."
+            # Use awk to prepend the sample name to each header line
+            awk -v sample="${SAMPLE}" '/^>/ {print ">" sample "_" substr($1,2); next} {print}' "${ORIGINAL_CONTIGS}" > "${RENAMED_CONTIGS}"
+
+            echo "Renamed contigs saved to: ${RENAMED_CONTIGS}"
+        else
+            echo "WARNING: Original contigs file not found for ${SAMPLE}. Skipping rename."
+        fi
+
+    else
+        echo "WARNING: Read files for sample corresponding to ${R1_FILE} not found. Skipping."
+    fi
+done
+
+echo "All assembly jobs are finished."
+
+conda deactivate
