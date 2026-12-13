@@ -1,0 +1,81 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 2
+
+source ~/.bashrc
+
+set -eo pipefail
+
+conda activate seqkit_env
+
+# Submit from the phage project directory containing 04_SEphages_CheckV.
+cd 04_SEphages_CheckV
+
+TSV_FILES=(
+  "complete_genomes.tsv"
+  "completeness.tsv"
+  "contamination.tsv"
+  "quality_summary.tsv"
+)
+
+# Aggregate the CheckV tables and add the sample ID to each row.
+for tsv_basename in "${TSV_FILES[@]}"; do
+  output_file="all_${tsv_basename}"
+  header_written=0
+
+  for dir in *_checkv_results; do
+    input_file="${dir}/${tsv_basename}"
+    [[ -s "$input_file" ]] || continue
+    sample_name=${dir%_checkv_results}
+
+    if [[ "$header_written" == 0 ]]; then
+      printf 'sample_id\t%s\n' "$(head -n 1 "$input_file")" > "$output_file"
+      header_written=1
+    fi
+
+    awk -v sample="$sample_name" 'BEGIN {OFS="\t"} NR > 1 {print sample, $0}' "$input_file" >> "$output_file"
+  done
+
+  if [[ "$header_written" == 0 ]]; then
+    echo "No non-empty ${tsv_basename} files found." >&2
+    exit 1
+  fi
+  echo "Created ${output_file}"
+done
+
+# Combine the virus FASTAs only. The final set excludes predicted proviruses.
+: > all_viruses.fna
+for dir in *_checkv_results; do
+  input_file="${dir}/viruses.fna"
+  [[ -s "$input_file" ]] || continue
+  cat "$input_file" >> all_viruses.fna
+  printf '\n' >> all_viruses.fna
+done
+
+# In the merged summary, columns 2, 4 and 9 are contig_id, provirus and checkv_quality.
+awk -F '\t' 'NR == 1 {
+    if ($2 != "contig_id" || $4 != "provirus" || $9 != "checkv_quality") exit 1
+    next
+  }
+  $9 == "Complete" && $4 == "No" {print $2}
+' all_quality_summary.tsv > complete_genome_ids.txt
+
+if [[ -s complete_genome_ids.txt ]]; then
+  seqkit grep -f complete_genome_ids.txt all_viruses.fna > complete_all_viruses.fna
+  diff <(sort complete_genome_ids.txt) <(seqkit seq -n -i complete_all_viruses.fna | sort)
+else
+  : > complete_all_viruses.fna
+fi
+
+# Match the ID in column 2 and preserve the header even when no rows match.
+for tsv_basename in "${TSV_FILES[@]}"; do
+  table="all_${tsv_basename}"
+  output_file="complete_${table}"
+  awk -F '\t' 'FILENAME == ARGV[1] {ids[$1] = 1; next} FNR == 1 || ($2 in ids)' \
+    complete_genome_ids.txt "$table" > "$output_file"
+  echo "Created ${output_file}"
+done
+
+conda deactivate
