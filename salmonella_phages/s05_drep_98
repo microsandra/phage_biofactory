@@ -1,0 +1,44 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+
+# Reformat CheckV output for dRep ---
+echo "[Part 2] Creating dRep-compatible quality file..."
+# Added ".fasta" back to match the renamed files
+(echo "genome,completeness,contamination"; \
+ awk -F'\t' 'NR > 1 {print $2".fasta," $11 "," $13}' 04_SEphages_CheckV/complete_all_quality_summary.tsv) > drep_genome_info.csv
+
+echo "Created drep_genome_info.csv"
+
+# Run dRep using the dRep environment ---
+echo "[Part 3] Activating dRep environment..."
+conda activate drep_env
+
+echo "Starting dRep on the DIRECTORY of Genomes..."
+# Changed wildcard back to *.fasta to find the renamed files
+dRep dereplicate 06_SEphages_derep_98/drep_output \
+    -g 05_SEphages_genomes/*.fasta \
+    --genomeInfo drep_genome_info.csv \
+    --ignoreGenomeQuality \
+    --S_algorithm ANImf \
+    -sa 0.98 \
+    -nc 0.99 \
+    -N50W 0 \
+    -sizeW 0 \
+    -l 10000 \
+    --clusterAlg complete \
+    -p 10
+
+echo "dRep finished successfully."
+
+echo "Deactivating dRep environment."
+conda deactivate
+
+rm drep_genome_info.csv
+
+
+
