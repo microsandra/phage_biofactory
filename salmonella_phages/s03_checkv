@@ -1,0 +1,62 @@
+#!/bin/bash
+
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+
+conda activate checkv_env
+
+# Directory containing your renamed assembly files (e.g., SE01_A_contigs.fasta)
+ASSEMBLY_DIR="03_SEphages__assembly"
+
+# Directory where all CheckV results will be stored
+CHECKV_OUTPUT_DIR="04_SEphages_CheckV"
+
+# Set CHECKVDB to your local checkv-db-v1.5 directory before submitting.
+: "${CHECKVDB:?Set CHECKVDB to the checkv-db-v1.5 database directory}"
+export CHECKVDB
+
+# Number of threads to use
+THREADS=10
+
+# Create the main output directory
+mkdir -p "${CHECKV_OUTPUT_DIR}"
+
+echo "Starting CheckV end-to-end analysis for all assemblies..."
+echo "Using CheckV database located at: ${CHECKVDB}"
+
+# --- Main Loop ---
+# This loop automatically finds all *_contigs.fasta files and processes them.
+for ASSEMBLY_FILE in "${ASSEMBLY_DIR}"/*_contigs.fasta; do
+
+    # Check if the file exists to avoid errors with the glob pattern
+    if [[ ! -f "$ASSEMBLY_FILE" ]]; then
+        continue
+    fi
+
+    # Derive the sample name from the input filename
+    SAMPLE_BASENAME=$(basename "${ASSEMBLY_FILE}")
+    SAMPLE="${SAMPLE_BASENAME%_contigs.fasta}"
+
+    echo "----------------------------------------------------"
+    echo "Processing sample: ${SAMPLE}"
+    echo "----------------------------------------------------"
+
+    # Define a unique output directory for this sample's CheckV results
+    SAMPLE_OUT_DIR="${CHECKV_OUTPUT_DIR}/${SAMPLE}_checkv_results"
+
+    # Run the CheckV end-to-end workflow.
+    # It will automatically find the database via the CHECKVDB environment variable.
+    checkv end_to_end \
+        "${ASSEMBLY_FILE}" \
+        "${SAMPLE_OUT_DIR}" \
+        -t "${THREADS}" || exit 1
+
+    echo "CheckV analysis for ${SAMPLE} complete."
+
+done
+
+conda deactivate
