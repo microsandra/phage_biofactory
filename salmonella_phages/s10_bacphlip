@@ -45,16 +45,24 @@ for fasta in "${IN_DIR}"/*.fasta; do
     rm -f "${base}.fasta"
 done
 
-echo "Compiling summary ..."
-SUMMARY="${OUT_DIR}/bacphlip_summary.tsv"
-echo -e "Genome\tLysogeny_score\tClassification" > "$SUMMARY"
+SUMMARY_FILE="${OUT_DIR}/bacphlip_summary.tsv"
 
-find "$OUT_DIR" -type f -name "*_BACPHLIP_results.csv" -print0 | while IFS= read -r -d '' csv; do
-    if [[ -s "$csv" ]]; then
-        tail -n +2 "$csv" | sed 's/,/\t/g' >> "$SUMMARY"
+echo -e "Genome\tLysogeny_score\tClassification" > "$SUMMARY_FILE"
+
+for file in "${OUT_DIR}"/*.bacphlip; do
+    [ -f "$file" ] || continue
+    genome=$(basename "$file" .fasta.bacphlip)
+    vir=$(awk 'NR==2 {print $2}' "$file")
+    temp=$(awk 'NR==2 {print $3}' "$file")
+
+    if (( $(echo "$vir > $temp" | bc -l) )); then
+        class="Virulent"
+        score="$vir"
+    else
+        class="Temperate"
+        score="$temp"
     fi
+    echo -e "${genome}\t${score}\t${class}" >> "$SUMMARY_FILE"
 done
 
-echo "Done! Summary file saved to: $SUMMARY"
-head "$SUMMARY"
-
+echo "✅ Summary complete: ${SUMMARY_FILE}"
