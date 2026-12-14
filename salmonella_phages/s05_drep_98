@@ -20,6 +20,9 @@ conda activate drep_env
 
 echo "Starting dRep on the DIRECTORY of Genomes..."
 # Changed wildcard back to *.fasta to find the renamed files
+# CheckV screened the phage contigs upstream. --ignoreGenomeQuality skips
+# CheckM-based quality filtering and quality-based representative scoring.
+# -l 10000 retains complete phages below the default 50 kb length cutoff.
 dRep dereplicate 06_SEphages_derep_98/drep_output \
     -g 05_SEphages_genomes/*.fasta \
     --genomeInfo drep_genome_info.csv \
