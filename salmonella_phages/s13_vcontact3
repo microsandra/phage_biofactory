@@ -1,0 +1,46 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+conda activate vcontact3_env
+export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
+
+# Headless-safe backends for export steps (avoids Qt/X11 crash)
+export QT_QPA_PLATFORM=offscreen
+export MPLBACKEND=Agg
+export XDG_RUNTIME_DIR="${TMPDIR:-/tmp}"
+
+# -------- PATHS --------
+WD=~/projects/02_biofactory_phages
+INPUT_FASTA="${WD}/SE_phages_selected.fasta"
+OUTPUT_DIR="${WD}/13_vcontact3"
+DB_PATH="/export2/home/sandra/database"
+DB_VERSION="230"
+
+mkdir -p "$OUTPUT_DIR"
+
+cat "${WD}"/12_selected_genomes/SE{08,13,15,16,27,29,36,37,45,50,55,63}.fasta > "$INPUT_FASTA" || exit 1
+
+echo "[start] vConTACT3 single-network (breaks=1), headless-safe"
+
+vcontact3 run \
+  -n "$INPUT_FASTA" \
+  -o "$OUTPUT_DIR" \
+  --distance-metric SqRoot \
+  --db-domain prokaryotes \
+  --db-path "$DB_PATH" \
+  --db-version "$DB_VERSION" \
+  --default-realm Duplodnaviria \
+  -e profiles graphml newick completeness \
+  --export-all \
+  --breaks 1 \
+  -t 10 || exit 1
+ 
+echo "[done] vConTACT3 finished."
+echo "[path] Results: $OUTPUT_DIR/exports/"
+echo "[expect] GraphML files in: $OUTPUT_DIR/exports/networks/"
+
+
