@@ -1,0 +1,96 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+
+source ~/.bashrc
+conda activate seqkit_env
+
+cd 07_pharokka_default || exit 1
+
+OUT_SUM="pharokka_feature_summary.tsv"
+WRITE_TRNA_DETAILS=true   # set to false to skip per-genome detail tables
+
+echo -e "genome\tLength_bp\tGC_percent\tCRISPR_spacers\tCARD_hits\tVFDB_hits\ttRNA_count\ttRNA_pseudogenes\ttrna_source" > "$OUT_SUM"
+
+shopt -s nullglob
+for g in SE*/; do
+    g="${g%/}"
+
+    # --- Length and GC from the original genome FASTA ---
+    length="NA"
+    gc="NA"
+    fasta="../05_SEphages_genomes/$g.fasta"
+    if [[ -s "$fasta" ]]; then
+        IFS=$'\t' read -r seq_name length gc < <(seqkit fx2tab -n -l -g "$fasta")
+    fi
+
+    # --- CRISPR spacers from MinCED ---
+    crispr="NA"
+    if [[ -f "$g/pharokka_minced_spacers.txt" ]]; then
+        crispr=$(awk 'NF && $0 !~ /^>/ {c++} END{print c+0}' "$g/pharokka_minced_spacers.txt")
+    fi
+
+    # --- CARD and VFDB from the default Pharokka run ---
+    card="NA"
+    if [[ -s "$g/top_hits_card.tsv" ]]; then
+        card=$(awk 'NR>1 && NF {c++} END{print c+0}' "$g/top_hits_card.tsv")
+    elif [[ -s "$g/card_annotations.tsv" ]]; then
+        card=$(awk 'NR>1 && NF {c++} END{print c+0}' "$g/card_annotations.tsv")
+    fi
+
+    vfdb="NA"
+    if [[ -s "$g/top_hits_vfdb.tsv" ]]; then
+        vfdb=$(awk 'NR>1 && NF {c++} END{print c+0}' "$g/top_hits_vfdb.tsv")
+    elif [[ -s "$g/vfdb_annotations.tsv" ]]; then
+        vfdb=$(awk 'NR>1 && NF {c++} END{print c+0}' "$g/vfdb_annotations.tsv")
+    fi
+
+    # --- tRNAs (prefer tRNAscan-SE GFF; fallback to ARAGORN GFF) ---
+    trna="NA"
+    trna_pseudo="NA"
+    trna_src="no_tRNA_gff_found"
+    gff=""
+
+    if [[ -s "$g/trnascan_out.gff" ]]; then
+        trna_src="tRNAscan-SE"
+        gff="$g/trnascan_out.gff"
+    elif [[ -s "$g/pharokka_aragorn.gff" ]]; then
+        trna_src="ARAGORN"
+        gff="$g/pharokka_aragorn.gff"
+    fi
+
+    if [[ -n "$gff" ]]; then
+        trna=$(awk -F '\t' '$3=="tRNA"{c++} END{print c+0}' "$gff")
+        trna_pseudo=$(awk -F '\t' '$3=="pseudogene"{c++} END{print c+0}' "$gff")
+
+        if [[ "$WRITE_TRNA_DETAILS" == true ]]; then
+            awk -F '\t' '
+                BEGIN {
+                    OFS="\t"
+                    print "contig","feature","isotype","anticodon","score","strand","start","end","ID","Name"
+                }
+                $3=="tRNA" || $3=="pseudogene" {
+                    split($9,a,";")
+                    id=""; name=""; iso=""; anti=""
+                    for (i in a) {
+                        if (split(a[i],kv,"=")==2) {
+                            if (kv[1]=="ID") id=kv[2]
+                            else if (kv[1]=="Name") name=kv[2]
+                            else if (kv[1]=="isotype") iso=kv[2]
+                            else if (kv[1]=="anticodon") anti=kv[2]
+                        }
+                    }
+                    print $1,$3,iso,anti,$6,$7,$4,$5,id,name
+                }
+            ' "$gff" > "$g/trna_details.tsv"
+        fi
+    fi
+
+    echo -e "${g}\t${length}\t${gc}\t${crispr}\t${card}\t${vfdb}\t${trna}\t${trna_pseudo}\t${trna_src}" >> "$OUT_SUM"
+done
+
+echo "Wrote: ${OUT_SUM}"
+[[ "$WRITE_TRNA_DETAILS" == true ]] && echo "Per-genome tRNA details written as */trna_details.tsv"
+
+conda deactivate

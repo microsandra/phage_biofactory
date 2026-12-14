@@ -1,0 +1,38 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 7
+
+source ~/.bashrc
+conda activate iphop_env
+
+PROJECT_DIR="/export2/home/sandra/projects/02_biofactory_phages"
+INPUT_FASTA="${PROJECT_DIR}/all_SE_phages_combined.fasta"
+OUTPUT_DIR="/export2/home/sandra/projects/02_biofactory_phages/10_iPhop_out"
+DB_DIR="/export2/home/sandra/database/iphop-db-v226/Jun_2025_pub_rw"
+THREADS=10
+
+# Create output directory if it doesn't exist
+mkdir -p "$OUTPUT_DIR"
+
+cat "${PROJECT_DIR}"/05_SEphages_genomes/SE*.fasta > "$INPUT_FASTA"
+
+echo "Starting iPHoP prediction..."
+iphop predict \
+    --fa_file "$INPUT_FASTA" \
+    --out_dir "$OUTPUT_DIR" \
+    --num_threads "$THREADS" \
+    --db_dir "$DB_DIR" \
+    --min_score 80
+
+# Check exit status
+if [ $? -eq 0 ]; then
+    echo "iPHoP prediction completed successfully."
+else
+    echo "iPHoP prediction failed. Check iphop_JOBID.err for details." >&2
+fi
+
+conda deactivate
+echo "Job finished."
+
