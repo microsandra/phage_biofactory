@@ -1,0 +1,35 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+# --- Environment ---
+source ~/.bashrc
+conda activate pharokka_env
+
+# --- Working directory ---
+cd /export2/home/sandra/projects/02_biofactory_phages
+
+# --- Paths ---
+IN_DIR="05_SEphages_genomes"
+OUT_DIR="07_pharokka_default"
+DB_DIR="/export2/home/sandra/database/pharokka_db_v1.8.0"
+
+# Make sure output directory exists
+mkdir -p "$OUT_DIR"
+
+# --- Run Pharokka on all FASTA files ---
+for fasta in "$IN_DIR"/*.fasta; do
+    base=$(basename "$fasta" .fasta)
+    echo "Running Pharokka on $base..."
+
+    pharokka.py \
+        -i "$fasta" \
+        -o "$OUT_DIR/${base}" \
+        -d "$DB_DIR" \
+        -t 10
+done
+
+echo "All Pharokka runs completed."
+
