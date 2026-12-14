@@ -1,0 +1,61 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+
+BASE_DIR=~/projects/02_biofactory_phages
+SRC="${BASE_DIR}/05_SEphages_genomes"
+DEST="${BASE_DIR}/12_selected_genomes"
+
+mkdir -p "$DEST"
+
+# --- Genome list ---
+genomes=(
+SE08_A_NODE_1_length_42500_cov_19502.299541
+SE13_A_NODE_1_length_86598_cov_9505.348243
+SE15_A_NODE_1_length_142996_cov_5374.880062
+SE16_B_NODE_1_length_142063_cov_6408.478705
+SE27_A_NODE_1_length_102678_cov_6276.261140
+SE29_A_NODE_1_length_171588_cov_3332.717629
+SE36_A_NODE_1_length_42022_cov_16980.827865
+SE37_A_NODE_1_length_42209_cov_18297.123689
+SE45_B_NODE_1_length_41769_cov_20206.098312
+SE50_B_NODE_1_length_52799_cov_13867.926210
+SE55_A_NODE_1_length_159144_cov_5442.523191
+SE63_A_NODE_1_length_157417_cov_3840.580108
+)
+
+# --- Copy files ---
+for g in "${genomes[@]}"; do
+    src_file="${SRC}/${g}.fasta"
+    if [[ -f "$src_file" ]]; then
+        echo "Copying $g.fasta → ${DEST}/"
+        cp "$src_file" "$DEST/"
+    else
+        echo "Missing: $src_file"
+    fi
+done
+
+echo "Copy complete."
+echo "Output directory: ${DEST}"
+
+cd ~/projects/02_biofactory_phages/12_selected_genomes
+
+for f in SE*_NODE_*.fasta; do
+  # extract base name prefix (e.g. SE03)
+  base=$(echo "$f" | cut -d'_' -f1)
+  newname="${base}.fasta"
+
+  echo "Renaming $f → $newname and fixing header..."
+  # fix header and save under new name
+  awk -v id="$base" 'BEGIN{done=0} /^>/{$0=">"id; done=1} {print}' "$f" > "$newname"
+
+  # optional: verify header line
+  head -n 1 "$newname"
+
+  # delete the old file (only if you checked and happy)
+  rm "$f"
+done
