@@ -1,0 +1,43 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+conda activate vs2_env
+
+INPUT_DIR="07_metaspades_assemblies"
+OUT_BASE="08_virsorter2_out"
+DB="/path/to/virsorter2_db"
+CORES=10
+
+mkdir -p "${OUT_BASE}"
+
+echo "Running VirSorter2 on all Larva_*_contigs.fasta..."
+
+for CONTIGS in "${INPUT_DIR}"/Larva_*_contigs.fasta; do
+    [[ -f "$CONTIGS" ]] || continue
+
+    SAMPLE=$(basename "$CONTIGS" _contigs.fasta)
+    OUTDIR="${OUT_BASE}/${SAMPLE}_virsorter2"
+
+    echo "=== SAMPLE: ${SAMPLE} ==="
+    echo "Input:  $CONTIGS"
+    echo "Output: $OUTDIR"
+    mkdir -p "$OUTDIR"
+
+    virsorter run \
+        -w "$OUTDIR" \
+        -i "$CONTIGS" \
+        -d "$DB" \
+        -j "$CORES" \
+        all
+
+    echo "Finished: ${SAMPLE}"
+    echo
+done
+
+echo "All VirSorter2 runs completed. Results in: ${OUT_BASE}"
+conda deactivate
+
