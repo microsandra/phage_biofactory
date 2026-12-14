@@ -1,0 +1,46 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+#$ -l h_vmem=100G
+
+source ~/.bashrc
+
+conda activate spades_env
+
+INPUT_DIR="05_unmapped_reads_microbiome"
+OUTPUT_DIR="07_metaspades_assemblies"
+CORES=10
+MEMORY_GB=100
+
+mkdir -p ${OUTPUT_DIR}
+
+# --- Main Loop ---
+echo "Starting individual metagenomic assembly for all samples..."
+for R1_FILE in ${INPUT_DIR}/*_clean_1.fastq; do
+
+    R2_FILE=${R1_FILE/_clean_1.fastq/_clean_2.fastq}
+    SAMPLENAME=$(basename "${R1_FILE}" _clean_1.fastq)
+    
+    SAMPLE_ASSEMBLY_DIR="${OUTPUT_DIR}/${SAMPLENAME}_assembly"
+
+    echo "--- Assembling sample: ${SAMPLENAME} ---"
+    
+    metaspades.py \
+        -1 ${R1_FILE} \
+        -2 ${R2_FILE} \
+        -o ${SAMPLE_ASSEMBLY_DIR} \
+        -t ${CORES} \
+        -m ${MEMORY_GB}
+    
+    echo "--- Sample ${SAMPLENAME} complete. Full results are in ${SAMPLE_ASSEMBLY_DIR} ---"
+    echo ""
+
+done
+
+conda deactivate
+echo "All assemblies are complete. Results are in sub-directories inside: ${OUTPUT_DIR}"
+
+# Add sample names to contig headers
+for d in 07_metaspades_assemblies/Larva_*_assembly; do s=$(basename "$d" _assembly); awk -v sample="$s" '/^>/{print ">"sample"_"substr($1,2); next}{print}' "$d/contigs.fasta" > "07_metaspades_assemblies/${s}_contigs.fasta"; echo "Renamed: ${s}"; done
