@@ -10,11 +10,11 @@ conda activate seqkit_env
 
 echo "Splitting concatenated FASTA into individual files named by header..."
 mkdir -p 05_SEphages_genomes
-seqkit split --by-id 04_SEphages_CheckV/complete_all_viruses.reformatted.fna -O 05_SEphages_genomes
+seqkit split --by-id 04_SEphages_CheckV/complete_all_viruses.fna -O 05_SEphages_genomes
 
 # Remove the SeqKit prefix and replace .fna with .fasta
 echo "Renaming files to use the contig ID and .fasta extension..."
-for file in 05_SEphages_genomes/complete_all_viruses.reformatted.part_*.fna; do
+for file in 05_SEphages_genomes/complete_all_viruses.part_*.fna; do
     name="${file##*part_}"
     mv "$file" "05_SEphages_genomes/${name%.fna}.fasta"
 done
