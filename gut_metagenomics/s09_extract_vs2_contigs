@@ -1,0 +1,78 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+conda activate seqkit_env
+
+PROJECT="."
+VS2_DIR="${PROJECT}/08_virsorter2_out"
+OUT_BASE="${PROJECT}/09_virome_analysis"
+
+# Create folder structure
+mkdir -p "${OUT_BASE}/01_vs2_extracted_contigs"
+mkdir -p "${OUT_BASE}/02_dereplicated_contigs"
+mkdir -p "${OUT_BASE}/03_checkv"
+mkdir -p "${OUT_BASE}/04_mapping"
+mkdir -p "${OUT_BASE}/05_taxonomy"
+
+echo "Starting VirSorter2 contig extraction at $(date)"
+
+for i in 01 02 03 04 05 06; do
+    SAMPLE="Larva_${i}"
+    SCORE="${VS2_DIR}/${SAMPLE}_virsorter2/final-viral-score.tsv"
+    FASTA="${VS2_DIR}/${SAMPLE}_virsorter2/final-viral-combined.fa"
+    OUT_DIR="${OUT_BASE}/01_vs2_extracted_contigs"
+
+    [[ -f "$SCORE" ]] || { echo "MISSING score: $SCORE"; continue; }
+    [[ -f "$FASTA" ]] || { echo "MISSING fasta: $FASTA"; continue; }
+
+    echo "=== Processing ${SAMPLE} ==="
+
+    # Extract dsDNA phage contigs >=10kb (VirSorter2 sequences labelled ||full)
+    awk -F'\t' '$6 >= 10000 && $5 == "dsDNAphage" && $1 ~ /\|\|full$/' \
+        "$SCORE" | cut -f1 > /tmp/${SAMPLE}_dsDNA_ids.txt
+
+    echo -n "  dsDNA >=10kb free viruses: "
+    wc -l < /tmp/${SAMPLE}_dsDNA_ids.txt
+
+    # Extract ssDNA contigs >=1kb (VirSorter2 sequences labelled ||full)
+    awk -F'\t' '$6 >= 1000 && $5 == "ssDNA" && $1 ~ /\|\|full$/' \
+        "$SCORE" | cut -f1 > /tmp/${SAMPLE}_ssDNA_ids.txt
+
+    echo -n "  ssDNA >=1kb free viruses: "
+    wc -l < /tmp/${SAMPLE}_ssDNA_ids.txt
+
+    # Extract sequences using seqkit
+    seqkit grep -f /tmp/${SAMPLE}_dsDNA_ids.txt "$FASTA" | \
+        sed "s/^>/>${SAMPLE}|dsDNA|free|/" \
+        > "${OUT_DIR}/${SAMPLE}_dsDNA.fa"
+
+    seqkit grep -f /tmp/${SAMPLE}_ssDNA_ids.txt "$FASTA" | \
+        sed "s/^>/>${SAMPLE}|ssDNA|free|/" \
+        > "${OUT_DIR}/${SAMPLE}_ssDNA.fa"
+
+    echo "  Finished: ${SAMPLE} at $(date)"
+done
+
+echo ""
+echo "Step 2: Pooling across samples"
+
+# Pool dsDNA across all samples
+cat "${OUT_BASE}/01_vs2_extracted_contigs"/Larva_*_dsDNA.fa \
+    > "${OUT_BASE}/01_vs2_extracted_contigs/all_dsDNA_pooled.fa"
+
+# Pool ssDNA across all samples
+cat "${OUT_BASE}/01_vs2_extracted_contigs"/Larva_*_ssDNA.fa \
+    > "${OUT_BASE}/01_vs2_extracted_contigs/all_ssDNA_pooled.fa"
+
+echo -n "Total dsDNA contigs pooled: "
+grep -c ">" "${OUT_BASE}/01_vs2_extracted_contigs/all_dsDNA_pooled.fa"
+
+echo -n "Total ssDNA contigs pooled: "
+grep -c ">" "${OUT_BASE}/01_vs2_extracted_contigs/all_ssDNA_pooled.fa"
+
+echo "Extraction complete at $(date)"
+echo "Results in: ${OUT_BASE}/01_vs2_extracted_contigs"
