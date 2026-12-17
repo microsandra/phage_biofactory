@@ -195,7 +195,7 @@ def build_cmap(
 
 def main():
     exports = Path("13_vcontact3") / "exports"
-    resources = Path("plotting_resources") / "vcontact3_network"
+    resources = Path("vcontact3_legend")
     ap = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         description="vConTACT3 network: bright-first palette, pastel background, teal SE nodes"
