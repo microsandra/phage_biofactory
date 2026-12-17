@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
+"""Run from the phage project folder with python3 s14_vcontact3_network.py.
+
+Relative paths are resolved from the working directory. Use --help for overrides.
+"""
 import argparse, os
+from pathlib import Path
 import pandas as pd
 import networkx as nx
 import matplotlib.pyplot as plt
@@ -189,11 +194,14 @@ def build_cmap(
 # -------------------- main --------------------
 
 def main():
+    exports = Path("13_vcontact3") / "exports"
+    resources = Path("plotting_resources") / "vcontact3_network"
     ap = argparse.ArgumentParser(
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         description="vConTACT3 network: bright-first palette, pastel background, teal SE nodes"
     )
-    ap.add_argument("--graph", "-g", required=True)
-    ap.add_argument("--assignments", "-a", required=True)
+    ap.add_argument("--graph", "-g", default=exports / "networks" / "part1.graphml", help="Network GraphML")
+    ap.add_argument("--assignments", "-a", default=exports / "final_assignments.csv", help="Taxonomy assignments")
     ap.add_argument("--prefix", "-p", default="SE",
                     help="Prefix used to detect SE phages (e.g. 'SE')")
     ap.add_argument("--edge_keep", type=float, default=0.4)
@@ -215,9 +223,9 @@ def main():
     )
 
     # colours & zoom
-    ap.add_argument("--legend_file", default="legend_families.txt")
+    ap.add_argument("--legend_file", default=resources / "legend_families.txt", help="Family labels")
     ap.add_argument(
-        "--legend_colors", default="legend_colors.tsv",
+        "--legend_colors", default=resources / "legend_colors.tsv",
         help="TSV: <family>\\t<hexColor>; can override colours for any families"
     )
     ap.add_argument(
@@ -246,8 +254,13 @@ def main():
     )
 
     ap.add_argument("--out", "-o",
-                    default="vcontact3_network.png")
+                    default=exports / "networks" / "vcontact3_network.png",
+                    help="PNG path (PDF and SVG are saved alongside it)")
     args = ap.parse_args()
+    for path in (args.graph, args.assignments, args.legend_file, args.legend_colors):
+        if path and not Path(path).is_file():
+            ap.error(f"Missing file: {path} (working directory: {Path.cwd()})")
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
 
     # --- load network ---
     G0 = nx.read_graphml(args.graph)
