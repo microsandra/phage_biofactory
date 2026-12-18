@@ -1,0 +1,36 @@
+#!/bin/bash
+#$ -cwd                          
+#$ -V                            
+#$ -S /bin/bash                 
+#$ -pe openmpi 10      
+
+source ~/.bashrc
+conda activate pharokka_env
+
+WD="$PWD"
+IN_DIR="${WD}/11_selected_genomes"
+OUT_DIR_HMM="${WD}/14_pharokka_hmm_reoriented"
+DB_DIR="/export2/home/sandra/database/pharokka_db_v1.8.0"
+
+mkdir -p "$OUT_DIR_HMM"
+
+# === Pharokka HMM-only annotation ===
+for fasta in "${IN_DIR}"/*.fasta; do
+  base=$(basename "$fasta" .fasta)
+  echo "[HMM] Running Pharokka (PyHMMER) on ${base}..."
+
+  pharokka.py \
+    -i "$fasta" \
+    -o "${OUT_DIR_HMM}/${base}" \
+    -d "$DB_DIR" \
+    -t 10 \
+    --dnaapler \
+    --hmm_only \
+    -p "$base"
+
+  echo "[DONE] ${base}"
+  echo "--------------------------------------------"
+done
+
+echo "[HMM] All Pharokka HMM runs completed."
+
