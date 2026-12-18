@@ -1,0 +1,31 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 8
+
+source ~/.bashrc
+conda activate pharokka_env || exit 1
+
+PROJECT="."
+CLINKER_DIR="${PROJECT}/10_clinker"
+DB_DIR="/export2/home/sandra/database/pharokka_db_v1.8.0"
+
+for file in SE16.fasta Larva03.fna Larva06.fna; do
+    name="${file%.*}"
+    out="${CLINKER_DIR}/${name}_pharokka"
+
+    echo "[$(date)] Running Pharokka on ${name}..."
+
+    pharokka.py \
+        -i "${CLINKER_DIR}/${file}" \
+        -o "$out" \
+        -d "$DB_DIR" \
+        -t 8 \
+        --dnaapler \
+        -p "$name" || exit 1
+
+    cp "${out}/${name}"*.gbk "${CLINKER_DIR}/${name}.gbk" || exit 1
+done
+
+echo "[$(date)] GenBank files ready for clinker."
