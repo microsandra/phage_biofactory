@@ -1,0 +1,103 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 1
+
+ROOT="$PWD/14_pharokka_hmm_reoriented"
+DEPP_CSV="$PWD/16_depp/depp_predictions_all.csv"
+# SpikeHunter results transferred from the GPU server
+SPIKE_TSV="${SPIKE_TSV:-$PWD/17_spikehunter/predict_output.tsv}"
+OUTDIR="$PWD/18_merged_annotations"
+OUT_TSV="$OUTDIR/merged_pharokka_depp_spikehunter.tsv"
+
+mkdir -p "$OUTDIR"
+[[ -s "$DEPP_CSV" ]] || { echo "[ERROR] Missing DePP CSV: $DEPP_CSV" >&2; exit 2; }
+
+/usr/bin/env python3 - "$ROOT" "$DEPP_CSV" "$SPIKE_TSV" "$OUT_TSV" <<'PY'
+import csv
+import sys
+from decimal import Decimal, ROUND_HALF_UP, getcontext
+from pathlib import Path
+
+root, depp, spike, out = map(Path, sys.argv[1:])
+getcontext().rounding = ROUND_HALF_UP
+
+def probability(value):
+    """Match the supplemental table's displayed precision."""
+    if not value:
+        return ""
+    number = Decimal(value)
+    if number and number < Decimal("0.0001"):
+        mantissa, exponent = format(number, ".2E").split("E")
+        return f"{mantissa}E{int(exponent):+03d}"
+    return format(number, ".9f").rstrip("0").rstrip(".")
+
+
+def read_rows(path, columns, delimiter="\t"):
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f, delimiter=delimiter)
+        missing = set(columns) - set(reader.fieldnames or [])
+        if missing:
+            sys.exit(f"[ERROR] {path} missing columns {sorted(missing)}. Found {reader.fieldnames}")
+        for row in reader:
+            yield [(row[c] or "").strip() for c in columns]
+
+def add(table, pid, values):
+    if not pid or pid in table and table[pid] != values:
+        sys.exit(f"[ERROR] Empty ID or conflicting records for {pid!r}")
+    table[pid] = values
+
+# --- Index Pharokka annotations by genome and gene ---
+annotations = {}
+for tsv in sorted(root.glob("SE*/SE*_cds_final_merged_output.tsv")):
+    genome = tsv.parent.name
+    for gene, product, category in read_rows(tsv, ["gene", "annot", "category"]):
+        if gene:
+            add(annotations, f"{genome}|{gene}", [product, category])
+
+# --- Index the transferred SpikeHunter results ---
+predictions = {}
+for pid, *values in read_rows(spike, ["ID", "TSP_probability", "Predicted_label"]):
+    add(predictions, pid, values)
+
+# --- Keep every DePP row in its original order ---
+rows = []
+seen = set()
+n_pharokka = n_spike = 0
+for pid, prob in read_rows(depp, ["name", "Probability_DePol"], ","):
+    phage, _, gene = pid.partition("|")
+    if not phage or not gene:
+        sys.exit(f"[ERROR] Expected genome|gene, got {pid!r}")
+    seen.add(pid)
+    n_pharokka += pid in annotations
+    n_spike += pid in predictions
+    product, category = annotations.get(pid, ("", ""))
+    confidence, label = predictions.get(pid, ("", ""))
+    if label:
+        label = str(int(Decimal(label)))
+    rows.append([phage, gene, product, category, probability(prob),
+                 label, probability(confidence)])
+
+print(f"DePP rows: {len(rows)}")
+print(f"Unmatched rows for Pharokka: {len(rows) - n_pharokka}")
+print(f"Unmatched rows for SpikeHunter: {len(rows) - n_spike}")
+print(f"SpikeHunter IDs absent from DePP: {len(predictions.keys() - seen)}")
+if not n_pharokka or not n_spike:
+    sys.exit("[ERROR] No matches for at least one source. Check paths and IDs.")
+
+# --- Match the original export's quoting and line endings ---
+def field(text):
+    if any(c in text for c in ',\t\r\n"'):
+        return '"' + text.replace('"', '""') + '"'
+    return text
+
+header = ["Phage", "protein_id", "pharokka_product", "pharokka_category",
+          "depp_prob", "spikehunter_label", "spikehunter_confidence"]
+with out.open("w", newline="", encoding="utf-8") as f:
+    f.write("\t".join(header))
+    for row in rows:
+        f.write("\r\n" + "\t".join(map(field, row)))
+
+print(f"[DONE] Merge complete -> {out}")
+PY
