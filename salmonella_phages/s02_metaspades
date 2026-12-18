@@ -10,7 +10,7 @@ echo "Activating spades_env..."
 conda activate spades_env
 
 INPUT_DIR="02_SEphages_fastp_v2"
-BASE_OUTPUT_DIR="03_SEphages__assembly"
+BASE_OUTPUT_DIR="03_SEphages_assembly"
 THREADS=10
 
 mkdir -p "${BASE_OUTPUT_DIR}"

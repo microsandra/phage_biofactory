@@ -10,7 +10,7 @@ source ~/.bashrc
 conda activate checkv_env
 
 # Directory containing your renamed assembly files (e.g., SE01_A_contigs.fasta)
-ASSEMBLY_DIR="03_SEphages__assembly"
+ASSEMBLY_DIR="03_SEphages_assembly"
 
 # Directory where all CheckV results will be stored
 CHECKV_OUTPUT_DIR="04_SEphages_CheckV"
