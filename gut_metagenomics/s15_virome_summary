@@ -1,0 +1,56 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 1
+
+source ~/.bashrc
+
+PROJECT="."
+python3 - "${PROJECT}/09_virome_analysis" <<'PY'
+import csv
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+out = root / "07_virome_summary"
+out.mkdir(exist_ok=True)
+
+# Retain dsDNA contigs from the combined mapping.
+with (root / "04_mapping/tpm_matrix.tsv").open() as f:
+    reader = csv.DictReader(f, delimiter="\t")
+    samples = reader.fieldnames[1:]
+    rows = [r for r in reader if "|dsDNA|" in r["contig"]]
+
+totals = [sum(float(r[s]) for r in rows) for s in samples]
+if not rows or any(t <= 0 for t in totals):
+    sys.exit("Cannot calculate percentages with missing or zero dsDNA totals")
+
+# Join by genome ID, retaining the original VirSorter2 identifier.
+ranks = "realm kingdom phylum class order family subfamily genus".split()
+fields = [rank + "_prediction" for rank in ranks]
+taxonomy = {}
+with (root / "06_vcontact3/results/exports/final_assignments.csv").open() as f:
+    for r in csv.DictReader(f):
+        key = r["Genome"]
+        if key in taxonomy:
+            sys.exit(f"Duplicate genome ID in assignments: {key}")
+        taxonomy[key] = [r[k] for k in fields]
+
+merged = []
+for r in rows:
+    original = r["contig"]
+    key = original[:-6] if original.endswith("||full") else original
+    if key not in taxonomy:
+        sys.exit(f"Missing vConTACT3 assignment for {key}")
+    pct = [float(r[s]) / t * 100 for s, t in zip(samples, totals)]
+    merged.append([original, *pct, sum(pct) / len(pct), max(pct), key, *taxonomy[key]])
+
+target = out / "tpm_vcontact_merged_full.tsv"
+with target.open("w", newline="") as f:
+    writer = csv.writer(f, delimiter="\t", lineterminator="\n")
+    writer.writerow(["original_contig", *samples, "mean_rel_abund", "max_rel_abund",
+                     "contig", *fields])
+    writer.writerows(merged)
+print(f"Wrote {len(merged)} contigs to {target}")
+PY
