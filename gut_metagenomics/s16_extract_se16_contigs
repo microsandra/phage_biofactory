@@ -1,0 +1,49 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 1
+
+PROJECT="."
+DSDNA="${PROJECT}/09_virome_analysis/02_dereplicated_contigs/dsDNA_derep.fa"
+SE16="${PROJECT}/../salmonella_phages/11_selected_genomes/SE16.fasta"
+OUTDIR="${PROJECT}/10_clinker"
+
+python3 - "$DSDNA" "$SE16" "$OUTDIR" <<'PY'
+import sys
+from pathlib import Path
+from shutil import copyfile
+
+source, isolate, out = map(Path, sys.argv[1:])
+targets = {
+    "Larva_03|dsDNA|free|Larva_03_NODE_42_length_142063_cov_74.783118||full": "Larva03.fna",
+    "Larva_06|dsDNA|free|Larva_06_NODE_24_length_142063_cov_64.767527||full": "Larva06.fna",
+}
+
+# Match exact FASTA IDs and preserve the original headers.
+records = {}
+key = None
+with source.open() as fasta:
+    for line in fasta:
+        if line.startswith(">"):
+            key = line[1:].split()[0]
+            if key in records:
+                sys.exit(f"Duplicate contig: {key}")
+            if key in targets:
+                records[key] = []
+        if key in targets:
+            records[key].append(line)
+
+for key in targets:
+    if key not in records or not any(s.strip() for s in records[key][1:]):
+        sys.exit(f"Missing or empty contig: {key}")
+
+if isolate.read_text().splitlines()[:1] != [">SE16"]:
+    sys.exit("Expected the SE16 isolate FASTA with header >SE16")
+
+out.mkdir(exist_ok=True)
+copyfile(isolate, out / "SE16.fasta")
+for key, name in targets.items():
+    (out / name).write_text("".join(records[key]))
+print(f"Wrote SE16.fasta, Larva03.fna and Larva06.fna to {out}")
+PY
