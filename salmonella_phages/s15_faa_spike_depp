@@ -1,0 +1,43 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+
+#Extracts individual faa of the genome from pharokka output to feed Spike/DEPP
+
+# ---- SETTINGS ----
+ROOT="$PWD/14_pharokka_hmm_reoriented"
+OUTDIR="$PWD/15_faa_spike_depp"
+mkdir -p "$OUTDIR"
+
+ALL_RAW="$OUTDIR/subset_raw_concat.faa"
+ALL_CLEAN="$OUTDIR/subset_clean_for_DEPP_SpikeHunter.faa"
+
+# ---- 1) CONCATENATE ALL SE*/phanotate.faa ----
+: > "$ALL_RAW"
+for faa in "$ROOT"/SE*/phanotate.faa; do
+  [ -f "$faa" ] || continue
+  cat "$faa" >> "$ALL_RAW"
+done
+
+# ---- 2) CLEAN + PREFIX HEADERS WITH GENOME FOLDER (e.g., SE03|...) ----
+awk '
+  FNR==1 {
+    n=split(FILENAME, a, "/"); pref=a[n-1]           # genome folder name
+  }
+  /^;/ || /^#/ || /^!/ { next }                      # drop comment lines
+  /^>/ { h=substr($0,2); print ">" pref "|" h; next }# prefix header
+  { gsub(/[ \t\r]/,""); print toupper($0) }          # clean seq lines
+' "$ROOT"/SE*/phanotate.faa \
+| awk '
+  /^>/ { print; next }
+  { gsub(/[^ACDEFGHIKLMNPQRSTVWYBXZJUO]/,"X"); print }  # keep only valid AA
+' > "$ALL_CLEAN"
+
+# ---- 3) QUICK SANITY CHECK ----
+awk '/^>/{next}!/^[ACDEFGHIKLMNPQRSTVWYBXZJUO]*$/{bad=1;exit}END{print bad?"BAD":"OK"}' "$ALL_CLEAN"
+
+echo "All proteins FASTA        : $ALL_CLEAN"
