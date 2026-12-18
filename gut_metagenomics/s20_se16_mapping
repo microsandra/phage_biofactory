@@ -1,0 +1,28 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 8
+
+source ~/.bashrc
+conda activate bowtie2_env
+
+PROJECT="."
+READS_DIR="${PROJECT}/05_unmapped_reads_microbiome"
+SE16="${PROJECT}/../salmonella_phages/11_selected_genomes/SE16.fasta"
+OUTDIR="${PROJECT}/11_mapped_phage_SE16"
+INDEX="${OUTDIR}/index/SE16_index"
+
+mkdir -p "${OUTDIR}/index"
+bowtie2-build --threads 8 "$SE16" "$INDEX"
+
+for i in 01 02 03 04 05 06; do
+    SAMPLE="Larva_${i}"
+
+    bowtie2 \
+        -x "$INDEX" \
+        -1 "${READS_DIR}/${SAMPLE}_clean_1.fastq" \
+        -2 "${READS_DIR}/${SAMPLE}_clean_2.fastq" \
+        -S "${OUTDIR}/${SAMPLE}.sam" \
+        --threads 8
+done
