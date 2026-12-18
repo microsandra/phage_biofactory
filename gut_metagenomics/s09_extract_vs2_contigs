@@ -16,7 +16,6 @@ mkdir -p "${OUT_BASE}/01_vs2_extracted_contigs"
 mkdir -p "${OUT_BASE}/02_dereplicated_contigs"
 mkdir -p "${OUT_BASE}/03_checkv"
 mkdir -p "${OUT_BASE}/04_mapping"
-mkdir -p "${OUT_BASE}/05_taxonomy"
 
 echo "Starting VirSorter2 contig extraction at $(date)"
 
