@@ -1,0 +1,55 @@
+#!/bin/bash
+
+# SpikeHunter was run on a separate GPU server
+
+# --- Activate environment ---
+source ~/.bashrc
+conda activate spikehunter_env
+
+# --- Paths ---
+WORKDIR="$PWD"
+INDIR="${WORKDIR}/15_faa_spike_depp"
+OUTDIR="${WORKDIR}/17_spikehunter"
+mkdir -p "${OUTDIR}"
+
+# --- SpikeHunter installation ---
+SPIKEHUNTER="/data/SANDRA/software/SpikeHunter"
+
+ALL="${INDIR}/subset_clean_for_DEPP_SpikeHunter.faa"
+
+# --- Prepare SpikeHunter input ---
+cd "${SPIKEHUNTER}" || exit 1
+
+python - "$ALL" <<'EOF'
+from Bio import SeqIO
+import pandas as pd
+import sys
+
+input_faa = sys.argv[1]
+output_tsv = "test/predict_input.tsv"
+
+rows = []
+for rec in SeqIO.parse(input_faa, "fasta"):
+    rows.append({"ID": rec.id, "aa_seq": str(rec.seq)})
+
+pd.DataFrame(rows).to_csv(output_tsv, sep="\t", index=False)
+
+print(f"[OK] Created {output_tsv} with {len(rows)} sequences")
+EOF
+
+# --- ESM model ---
+export esm_folder="${SPIKEHUNTER}/ESM_model"
+
+# --- Run SpikeHunter ---
+echo "[$(date)] Running SpikeHunter on ALL proteins..."
+
+python SpikeHunter.py \
+    -c predict.yaml \
+    -r trained_model/model_best.pth \
+    -d 0
+
+# --- Copy results ---
+cp test/predict_input.tsv "${OUTDIR}/"
+cp test/predict_output.tsv "${OUTDIR}/"
+
+echo "[$(date)] SpikeHunter run completed."
