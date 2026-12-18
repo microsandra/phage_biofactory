@@ -1,0 +1,152 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 20
+
+source ~/.bashrc
+conda activate bowtie2_env
+
+PROJECT="."
+READS_DIR="${PROJECT}/05_unmapped_reads_microbiome"
+CONTIGS="${PROJECT}/09_virome_analysis/02_dereplicated_contigs/all_viromes_derep.fa"
+OUT_DIR="${PROJECT}/09_virome_analysis/04_mapping"
+INDEX="${OUT_DIR}/virome_index"
+export SAMTOOLS="$HOME/miniconda3/envs/samtools_env/bin/samtools"
+
+mkdir -p "${OUT_DIR}"
+
+echo "Starting virome mapping pipeline at $(date)"
+
+echo "=== Step 1: Building Bowtie2 index ==="
+bowtie2-build \
+    --threads 20 \
+    "$CONTIGS" \
+    "$INDEX"
+
+echo "Index built at $(date)"
+
+echo ""
+echo "=== Step 2: Mapping reads per sample ==="
+
+for i in 01 02 03 04 05 06; do
+    SAMPLE="Larva_${i}"
+    R1="${READS_DIR}/${SAMPLE}_clean_1.fastq"
+    R2="${READS_DIR}/${SAMPLE}_clean_2.fastq"
+    BAM="${OUT_DIR}/${SAMPLE}.bam"
+    STATS="${OUT_DIR}/${SAMPLE}_flagstat.txt"
+
+    echo "=== ${SAMPLE} ==="
+
+    bowtie2 \
+        -x "$INDEX" \
+        -1 "$R1" \
+        -2 "$R2" \
+        -p 15 \
+        --no-unal \
+        2> "${OUT_DIR}/${SAMPLE}_bowtie2.log" | \
+    "$SAMTOOLS" sort \
+        -@ 4 \
+        -o "$BAM"
+
+    "$SAMTOOLS" index "$BAM"
+    "$SAMTOOLS" flagstat "$BAM" > "$STATS"
+
+    echo -n "  Mapped reads: "
+    grep "mapped (" "$STATS" | head -1
+
+    echo "  Finished: ${SAMPLE} at $(date)"
+done
+
+echo ""
+echo "=== Step 3: Calculate RPKM and TPM ==="
+
+python3 << 'PYEOF'
+import subprocess
+import os
+import pandas as pd
+
+project = "."
+out_dir = f"{project}/09_virome_analysis/04_mapping"
+contigs = f"{project}/09_virome_analysis/02_dereplicated_contigs/all_viromes_derep.fa"
+samtools = os.environ["SAMTOOLS"]
+
+samples = [f"Larva_{i:02d}" for i in range(1, 7)]
+
+# Get contig lengths
+lengths = {}
+with open(contigs) as f:
+    name, seq = None, []
+    for line in f:
+        line = line.strip()
+        if line.startswith('>'):
+            if name:
+                lengths[name] = len(''.join(seq))
+            name = line[1:].split()[0]
+            seq = []
+        else:
+            seq.append(line)
+    if name:
+        lengths[name] = len(''.join(seq))
+
+print(f"Total contigs: {len(lengths)}")
+
+rpkm_data = {}
+tpm_data = {}
+
+for sample in samples:
+    bam = f"{out_dir}/{sample}.bam"
+    print(f"Processing {sample}...")
+
+    result = subprocess.run(
+        [samtools, 'idxstats', bam],
+        capture_output=True, text=True
+    )
+
+    counts = {}
+    total_mapped = 0
+    for line in result.stdout.strip().split('\n'):
+        parts = line.split('\t')
+        if len(parts) == 4 and parts[0] != '*':
+            contig = parts[0]
+            mapped = int(parts[2])
+            counts[contig] = mapped
+            total_mapped += mapped
+
+    # Step 1 - RPK
+    rpk = {}
+    for contig, count in counts.items():
+        if contig in lengths:
+            length_kb = lengths[contig] / 1000
+            rpk[contig] = count / length_kb if length_kb > 0 else 0
+
+    # Step 2 - RPKM
+    total_millions = total_mapped / 1e6
+    rpkm = {c: v / total_millions if total_millions > 0 else 0
+            for c, v in rpk.items()}
+
+    # Step 3 - TPM
+    sum_rpk = sum(rpk.values())
+    tpm = {c: (v / sum_rpk) * 1e6 if sum_rpk > 0 else 0
+           for c, v in rpk.items()}
+
+    rpkm_data[sample] = rpkm
+    tpm_data[sample] = tpm
+    print(f"  Total mapped reads: {total_mapped}")
+
+# Save both matrices
+df_rpkm = pd.DataFrame(rpkm_data).fillna(0)
+df_rpkm.index.name = 'contig'
+df_rpkm.to_csv(f"{out_dir}/rpkm_matrix.tsv", sep='\t')
+
+df_tpm = pd.DataFrame(tpm_data).fillna(0)
+df_tpm.index.name = 'contig'
+df_tpm.to_csv(f"{out_dir}/tpm_matrix.tsv", sep='\t')
+
+print(f"\nRPKM matrix saved: {out_dir}/rpkm_matrix.tsv")
+print(f"TPM matrix saved: {out_dir}/tpm_matrix.tsv")
+print(f"Matrix shape: {df_tpm.shape}")
+PYEOF
+
+echo "Mapping complete at $(date)"
+echo "Results in: ${OUT_DIR}"
