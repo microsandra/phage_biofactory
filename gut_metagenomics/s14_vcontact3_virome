@@ -1,0 +1,35 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 20
+
+source ~/.bashrc
+conda activate vcontact3_env
+
+PROJECT="."
+INPUT="${PROJECT}/09_virome_analysis/02_dereplicated_contigs/dsDNA_derep.fa"
+OUT_DIR="${PROJECT}/09_virome_analysis/06_vcontact3"
+DB_PATH="/export2/home/sandra/database"
+DB_VERSION="230"
+
+mkdir -p "${OUT_DIR}"
+
+echo "Starting vConTACT3 at $(date)"
+
+vcontact3 run \
+    --nucleotide "$INPUT" \
+    --output "${OUT_DIR}/results" \
+    --db-path "$DB_PATH" \
+    --db-version "$DB_VERSION" \
+    --db-domain prokaryotes \
+    --distance-metric SqRoot \
+    --max-iterations 10 \
+    -r order family genus \
+    -e cytoscape newick profiles completeness \
+    --calc-silhouette \
+    --threads 20 \
+    -f
+
+echo "vConTACT3 complete at $(date)"
+echo "Results in: ${OUT_DIR}/results"
