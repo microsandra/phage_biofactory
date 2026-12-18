@@ -1,0 +1,30 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+# --- Activate environment ---
+source ~/.bashrc
+conda activate depp_env
+
+# --- Paths ---
+WORKDIR="$PWD"
+INDIR="${WORKDIR}/15_faa_spike_depp"
+OUTDIR="${WORKDIR}/16_depp"
+mkdir -p "${OUTDIR}"
+
+ALL="${INDIR}/subset_clean_for_DEPP_SpikeHunter.faa"
+
+# DePP training set
+TRAINSET="/export2/home/sandra/software/Depolymerase-Predictor/DePP_CLI/TrainingSet/TrainingSet.csv"
+
+# --- Run DEPP on full set ---
+echo "[$(date)] Running DEPP on ALL proteins..."
+depp_cli.py \
+  -i "${ALL}" \
+  -t "${TRAINSET}" \
+  -o "${OUTDIR}/depp_predictions_all.csv" \
+  -op "${OUTDIR}/depp_params_all.csv"
+
+echo "[$(date)] All DEPP runs completed."
