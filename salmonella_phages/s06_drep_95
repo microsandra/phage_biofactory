@@ -10,9 +10,9 @@ source ~/.bashrc
 echo "[Part 2] Creating dRep-compatible quality file..."
 # Added ".fasta" back to match the renamed files
 (echo "genome,completeness,contamination"; \
- awk -F'\t' 'NR > 1 {print $2".fasta," $11 "," $13}' 04_SEphages_CheckV/complete_all_quality_summary.tsv) > drep_genome_info.csv
+ awk -F'\t' 'NR > 1 {print $2".fasta," $11 "," $13}' 04_SEphages_CheckV/complete_all_quality_summary.tsv) > drep_genome_info_95.csv
 
-echo "Created drep_genome_info.csv"
+echo "Created drep_genome_info_95.csv"
 
 # Run dRep using the dRep environment ---
 echo "[Part 3] Activating dRep environment..."
@@ -22,7 +22,7 @@ echo "Starting dRep on the DIRECTORY of Genomes..."
 # Changed wildcard back to *.fasta to find the renamed files
 dRep dereplicate 06_SEphages_derep_95/drep_output \
     -g 05_SEphages_genomes/*.fasta \
-    --genomeInfo drep_genome_info.csv \
+    --genomeInfo drep_genome_info_95.csv \
     --ignoreGenomeQuality \
     --S_algorithm ANImf \
     -sa 0.95 \
@@ -38,6 +38,6 @@ echo "dRep finished successfully."
 echo "Deactivating dRep environment."
 conda deactivate
 
-rm drep_genome_info.csv
+rm drep_genome_info_95.csv
 
 
