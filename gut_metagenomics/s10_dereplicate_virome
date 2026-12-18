@@ -1,0 +1,57 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+conda activate cdhit_env
+
+PROJECT="."
+IN_DIR="${PROJECT}/09_virome_analysis/01_vs2_extracted_contigs"
+OUT_DIR="${PROJECT}/09_virome_analysis/02_dereplicated_contigs"
+
+mkdir -p "${OUT_DIR}"
+
+echo "Starting dereplication at $(date)"
+
+echo "=== Dereplicating dsDNA contigs ==="
+cd-hit-est \
+    -i "${IN_DIR}/all_dsDNA_pooled.fa" \
+    -o "${OUT_DIR}/dsDNA_derep.fa" \
+    -c 0.95 \
+    -aS 0.85 \
+    -n 8 \
+    -T "${NSLOTS:-10}" \
+    -M 16000 \
+    -d 0
+
+echo -n "dsDNA representatives after dereplication: "
+grep -c ">" "${OUT_DIR}/dsDNA_derep.fa"
+
+echo ""
+echo "=== Dereplicating ssDNA contigs ==="
+cd-hit-est \
+    -i "${IN_DIR}/all_ssDNA_pooled.fa" \
+    -o "${OUT_DIR}/ssDNA_derep.fa" \
+    -c 0.95 \
+    -aS 0.85 \
+    -n 8 \
+    -T "${NSLOTS:-10}" \
+    -M 16000 \
+    -d 0
+
+echo -n "ssDNA representatives after dereplication: "
+grep -c ">" "${OUT_DIR}/ssDNA_derep.fa"
+
+echo ""
+echo "=== Combining dereplicated sets ==="
+cat "${OUT_DIR}/dsDNA_derep.fa" \
+    "${OUT_DIR}/ssDNA_derep.fa" \
+    > "${OUT_DIR}/all_viromes_derep.fa"
+
+echo -n "Total combined dereplicated contigs: "
+grep -c ">" "${OUT_DIR}/all_viromes_derep.fa"
+
+echo "Dereplication complete at $(date)"
+echo "Results in: ${OUT_DIR}"
