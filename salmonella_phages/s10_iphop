@@ -2,7 +2,7 @@
 #$ -cwd
 #$ -V
 #$ -S /bin/bash
-#$ -pe openmpi 7
+#$ -pe openmpi 10
 
 source ~/.bashrc
 conda activate iphop_env
