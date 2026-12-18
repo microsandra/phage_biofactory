@@ -7,9 +7,9 @@
 source ~/.bashrc
 conda activate iphop_env
 
-PROJECT_DIR="/export2/home/sandra/projects/02_biofactory_phages"
+PROJECT_DIR="$PWD"
 INPUT_FASTA="${PROJECT_DIR}/all_SE_phages_combined.fasta"
-OUTPUT_DIR="/export2/home/sandra/projects/02_biofactory_phages/10_iPhop_out"
+OUTPUT_DIR="${PROJECT_DIR}/10_iPhop_out"
 DB_DIR="/export2/home/sandra/database/iphop-db-v226/Jun_2025_pub_rw"
 THREADS=10
 

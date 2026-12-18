@@ -14,15 +14,15 @@ export MPLBACKEND=Agg
 export XDG_RUNTIME_DIR="${TMPDIR:-/tmp}"
 
 # -------- PATHS --------
-WD=~/projects/02_biofactory_phages
+WD="$PWD"
 INPUT_FASTA="${WD}/SE_phages_selected.fasta"
-OUTPUT_DIR="${WD}/13_vcontact3"
+OUTPUT_DIR="${WD}/12_vcontact3"
 DB_PATH="/export2/home/sandra/database"
 DB_VERSION="230"
 
 mkdir -p "$OUTPUT_DIR"
 
-cat "${WD}"/12_selected_genomes/SE{08,13,15,16,27,29,36,37,45,50,55,63}.fasta > "$INPUT_FASTA" || exit 1
+cat "${WD}"/11_selected_genomes/SE{08,13,15,16,27,29,36,37,45,50,55,63}.fasta > "$INPUT_FASTA" || exit 1
 
 echo "[start] vConTACT3 single-network (breaks=1), headless-safe"
 

@@ -6,9 +6,9 @@
 
 source ~/.bashrc
 
-BASE_DIR=~/projects/02_biofactory_phages
+BASE_DIR="$PWD"
 SRC="${BASE_DIR}/05_SEphages_genomes"
-DEST="${BASE_DIR}/12_selected_genomes"
+DEST="${BASE_DIR}/11_selected_genomes"
 
 mkdir -p "$DEST"
 
@@ -42,7 +42,7 @@ done
 echo "Copy complete."
 echo "Output directory: ${DEST}"
 
-cd ~/projects/02_biofactory_phages/12_selected_genomes
+cd "$DEST" || exit 1
 
 for f in SE*_NODE_*.fasta; do
   # extract base name prefix (e.g. SE03)

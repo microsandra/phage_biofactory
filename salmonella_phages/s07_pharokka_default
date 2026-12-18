@@ -9,7 +9,7 @@ source ~/.bashrc
 conda activate pharokka_env
 
 # --- Working directory ---
-cd /export2/home/sandra/projects/02_biofactory_phages
+# Run from the phage project folder.
 
 # --- Paths ---
 IN_DIR="05_SEphages_genomes"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run from the phage project folder with python3 s14_vcontact3_network.py.
+"""Run from the phage project folder with python3 s13_vcontact3_network.py.
 
 Relative paths are resolved from the working directory. Use --help for overrides.
 """
@@ -194,7 +194,7 @@ def build_cmap(
 # -------------------- main --------------------
 
 def main():
-    exports = Path("13_vcontact3") / "exports"
+    exports = Path("12_vcontact3") / "exports"
     resources = Path("vcontact3_legend")
     ap = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
