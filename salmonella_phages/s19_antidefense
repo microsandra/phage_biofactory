@@ -1,0 +1,40 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 4
+
+source ~/.bashrc
+conda activate defensefinder_env
+
+PROJECT="/export2/home/sandra/projects/02_biofactory_phages"
+INPUT_BASE="${PROJECT}/14_pharokka_hmm_reoriented"
+OUT_BASE="${PROJECT}/19_antidefense_out"
+DB="/export2/home/sandra/database/defensefinder_db"
+
+mkdir -p "${OUT_BASE}"
+
+echo "Starting AntiDefenseFinder at $(date)"
+
+for STRAIN_DIR in "${INPUT_BASE}"/SE*/; do
+    STRAIN=$(basename "$STRAIN_DIR")
+    FAA="${STRAIN_DIR}/phanotate.faa"
+
+    [[ -f "$FAA" ]] || { echo "MISSING: $FAA"; continue; }
+
+    echo "=== STRAIN: ${STRAIN} ==="
+    OUTDIR="${OUT_BASE}/${STRAIN}_defensefinder"
+    mkdir -p "$OUTDIR"
+
+    defense-finder run \
+        --models-dir "$DB" \
+        -A \
+        -o "$OUTDIR" \
+        "$FAA"
+
+    echo "Finished: ${STRAIN} at $(date)"
+    echo
+done
+
+echo "All strains completed at $(date)"
+echo "Results in: ${OUT_BASE}"
