@@ -1,0 +1,45 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 10
+
+source ~/.bashrc
+conda activate checkv_env
+
+PROJECT="."
+INPUT="${PROJECT}/09_virome_analysis/02_dereplicated_contigs/dsDNA_derep.fa"
+OUT_DIR="${PROJECT}/09_virome_analysis/03_checkv"
+DB="/export2/home/sandra/database/checkv-db-v1.5"
+
+mkdir -p "${OUT_DIR}"
+
+echo "Starting CheckV on dsDNA contigs only at $(date)"
+echo "Note: ssDNA excluded - CheckV unreliable for ssDNA genomes"
+
+checkv end_to_end \
+    "$INPUT" \
+    "$OUT_DIR" \
+    -t "${NSLOTS:-10}" \
+    -d "$DB"
+
+echo ""
+echo "=== CheckV Summary ==="
+echo -n "Total dsDNA contigs assessed: "
+tail -n +2 "${OUT_DIR}/quality_summary.tsv" | wc -l
+
+echo "Quality breakdown:"
+awk -F'\t' 'NR>1{print $8}' "${OUT_DIR}/quality_summary.tsv" | \
+    sort | uniq -c | sort -rn
+
+echo -n "Complete genomes: "
+awk -F'\t' 'NR>1 && $8=="Complete"' "${OUT_DIR}/quality_summary.tsv" | wc -l
+
+echo -n "High quality (>90% completeness): "
+awk -F'\t' 'NR>1 && $8=="High-quality"' "${OUT_DIR}/quality_summary.tsv" | wc -l
+
+echo -n "Medium quality (50-90% completeness): "
+awk -F'\t' 'NR>1 && $8=="Medium-quality"' "${OUT_DIR}/quality_summary.tsv" | wc -l
+
+echo "CheckV complete at $(date)"
+echo "Results in: ${OUT_DIR}"
