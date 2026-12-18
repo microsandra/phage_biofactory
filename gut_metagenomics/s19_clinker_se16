@@ -1,0 +1,15 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 8
+
+source ~/.bashrc
+conda activate clinker_env
+
+PROJECT="."
+CLINKER_DIR="${PROJECT}/10_clinker"
+
+cd "$CLINKER_DIR"
+
+clinker SE16.gbk Larva03.gbk Larva06.gbk -p SE16_twins -j 8

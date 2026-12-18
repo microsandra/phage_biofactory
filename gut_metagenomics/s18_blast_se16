@@ -5,7 +5,7 @@
 #$ -pe openmpi 8
 
 source ~/.bashrc
-conda activate checkv_env || exit 1
+conda activate checkv_env
 
 PROJECT="."
 CLINKER_DIR="${PROJECT}/10_clinker"
@@ -13,7 +13,7 @@ SE16="${CLINKER_DIR}/SE16.fasta"
 DB="${CLINKER_DIR}/SE16_db"
 
 # Build the nucleotide database from the SE16 isolate.
-makeblastdb -in "$SE16" -dbtype nucl -out "$DB" || exit 1
+makeblastdb -in "$SE16" -dbtype nucl -out "$DB"
 
 # Compare each larval contig with SE16.
 for larva in 03 06; do
@@ -23,7 +23,7 @@ for larva in 03 06; do
         -out "${CLINKER_DIR}/Larva_${larva}_vs_SE16.blastn" \
         -evalue 1e-10 \
         -outfmt 6 \
-        -num_threads 8 || exit 1
+        -num_threads 8
 done
 
 echo "[$(date)] Both BLASTn comparisons completed."
