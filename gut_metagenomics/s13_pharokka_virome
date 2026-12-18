@@ -1,0 +1,28 @@
+#!/bin/bash
+#$ -cwd
+#$ -V
+#$ -S /bin/bash
+#$ -pe openmpi 20
+
+source ~/.bashrc
+conda activate pharokka_env
+
+PROJECT="."
+INPUT="${PROJECT}/09_virome_analysis/02_dereplicated_contigs/dsDNA_derep.fa"
+OUT_DIR="${PROJECT}/09_virome_analysis/05_pharokka_dsDNA"
+DB="/export2/home/sandra/database/pharokka_db_v1.8.0"
+
+mkdir -p "${OUT_DIR}"
+
+echo "Starting Pharokka on dereplicated dsDNA contigs at $(date)"
+
+pharokka.py \
+    -i "$INPUT" \
+    -o "$OUT_DIR" \
+    -d "$DB" \
+    -t "${NSLOTS:-20}" \
+    -f \
+    --meta
+
+echo "Pharokka complete at $(date)"
+echo "Results in: ${OUT_DIR}"
