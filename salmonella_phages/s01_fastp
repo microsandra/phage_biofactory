@@ -15,7 +15,7 @@ conda activate fastp_env
 INPUT_DIR="01_SEphages_fastq"
 # A new, specific output directory for this aggressive run
 OUTPUT_DIR="02_SEphages_fastp_v2"
-LOG_DIR="03_SEphages_fastp_v2"
+LOG_DIR="02_SEphages_fastp_v2_logs"
 CORES=8
 
 # Create the new output and log directories
