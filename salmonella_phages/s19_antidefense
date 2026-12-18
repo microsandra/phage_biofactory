@@ -7,7 +7,7 @@
 source ~/.bashrc
 conda activate defensefinder_env
 
-PROJECT="/export2/home/sandra/projects/02_biofactory_phages"
+PROJECT="$PWD"
 INPUT_BASE="${PROJECT}/14_pharokka_hmm_reoriented"
 OUT_BASE="${PROJECT}/19_antidefense_out"
 DB="/export2/home/sandra/database/defensefinder_db"
